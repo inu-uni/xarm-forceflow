@@ -1,0 +1,37 @@
+# ForceFlow training configuration
+devices: [0, 1, 2, 3, 4, 5]
+seed: 0
+
+task: pick_place_egg
+version: v5
+model: dit
+horizon: 64
+Ta: 32
+To: 2
+T_force: 10
+image_size: 224
+
+dataset_path: /data/xarm/datasets/zarr/${task}.${version}.zarr
+normalizer_path: forceflow/configs/egg_normalizer.${version}.json
+work_dir: /data/xarm/outputs/forceflow_${task}.${version}
+# 配置这里用于断点续训
+ckpt_path: null
+
+max_steps: 14000
+log_every_n_steps: 30
+checkpoint_every_n_steps: 200
+save_top_k: -1
+save_last: true
+batch_size: 128
+num_workers: 8
+precision: bf16-mixed
+accumulate_grad_batches: 1
+use_persistent_workers: true
+shuffle: true
+
+wandb:
+  enable: true
+  offline: true
+  project: xarm
+  name: forceflow_${task}.${version}
+  log_model: false

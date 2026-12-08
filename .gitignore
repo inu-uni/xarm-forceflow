@@ -1,0 +1,11 @@
+.env
+.env.local
+.venv/
+__pycache__/
+*.py[cod]
+/iffyuan-XArm-Toolkit/datasets/
+/iffyuan-XArm-Toolkit/lerobot_datasets/
+/cleandiffuser/forceflow/configs/*.local.yaml
+/cleandiffuser/forceflow/configs/*.local.json
+/cleandiffuser/outputs/
+/lerobot/outputs/
