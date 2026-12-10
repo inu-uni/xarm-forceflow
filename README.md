@@ -9,14 +9,17 @@ forceflow 论文见 [ForceFlow: Learning to Feel and Act via Contact-Driven Flow
 
 - 测试 forceflow 含力模型在 xArm 6 上的抓取性能，验证其在夹取鸡蛋和草莓任务上的有效性。
 - 对比 forceflow 与 $\pi_0$ 基线模型在同一机械臂和任务上的表现，分析含力模型的优势。
-- 提供完整的实验复现代码和数据集，便于其他研究者在相同或类似环境下进行验证和扩展。
+
+## 仓库作用
+
+提供完整的实验复现代码，包括数据的采集、处理和模型的训练与部署，便于其他研究者在相同或类似环境下进行验证和扩展。
 
 ## 仓库代码说明
 
 本仓库中根目录下包含三个主要代码库：
 
 1. **iffyuan-XArm-Toolkit**：用于控制 xArm 机械臂，是本体代码。来源于 [inu-uni/iffyuan-XArm-Toolkit](https://github.com/inu-uni/iffyuan-XArm-Toolkit)。
-2. **lerobot**：用于在 GPU 推理服务器上训练和部署基线模型$\pi_0$。来源于 [huggingface/lerobot](https://github.com/huggingface/lerobot)。
+2. **lerobot**：用于在 GPU 推理服务器上训练和部署基线模型 $\pi_0$ 。来源于 [huggingface/lerobot](https://github.com/huggingface/lerobot)。
 3. **cleandiffuser**：用于在 GPU 推理服务器上训练和部署 forceflow 模型。来源于 [JokerESC/CleanDiffuser](https://github.com/JokerESC/CleanDiffuser)。
 
 仓库本体与模型环境分离基于以下考量：
@@ -32,8 +35,8 @@ forceflow 论文见 [ForceFlow: Learning to Feel and Act via Contact-Driven Flow
 | 代码库 | 仓库目录 | 运行机器 | 用途 |
 | --- | --- | --- | --- |
 | xArm Toolkit | `iffyuan-XArm-Toolkit/` | 连接机械臂的机器 | 控制 xArm、读取 RealSense 相机和 CoinFT、遥操作、采集数据，并运行真机部署客户端。[安装与使用](iffyuan-XArm-Toolkit/README.md) |
-| LeRobot | `lerobot/lerobot/` | GPU 推理服务器 | 外层 `lerobot/` 下独立安装和运行。[安装与使用](lerobot/README.md) |
-| CleanDiffuser | `cleandiffuser/cleandiffuser/` | GPU 推理服务器 | 外层 `cleandiffuser/` 下独立安装和运行。[安装与使用](cleandiffuser/README.md) |
+| LeRobot | `lerobot/` | GPU 推理服务器 | 外层 `lerobot/` 下独立安装和运行。[安装与使用](lerobot/README.md) |
+| CleanDiffuser | `cleandiffuser/` | GPU 推理服务器 | 外层 `cleandiffuser/` 下独立安装和运行。[安装与使用](cleandiffuser/README.md) |
 
 部署时，机械臂端的客户端把相机图像、机器人状态和按需启用的 CoinFT 数据发送给推理服务器，再执行服务返回的动作。LeRobot 和 CleanDiffuser 即使部署在同一台服务器上，也分别使用各自的环境。xArm Toolkit 自带的 LeRobot 0.5.2 用于 Toolkit 内部的 LeRobot 工作流。
 
