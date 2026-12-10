@@ -1,21 +1,46 @@
-# xarm-forceflow
+# xarm-forceflow 项目说明
 
-本仓库汇集 xArm 6 抓取鸡蛋和草莓实验使用的三个完整代码库，便于一起获取。三个库分别安装、分别运行，各自使用独立的 Python 环境。机械臂机器运行 xArm Toolkit，GPU 推理服务器运行 LeRobot 或 CleanDiffuser，按所用模型选择对应服务。
+本仓库为 forceflow 模型 与 $\pi_0$ 基线模型在 xArm 6 机械臂上测试夹取鸡蛋和草莓的实验复现代码。
+forceflow 原仓库见 [JokerESC/CleanDiffuser](https://github.com/JokerESC/ForceFlow)。
+forceflow 论文见 [ForceFlow: Learning to Feel and Act via Contact-Driven Flow Matching](https://arxiv.org/abs/2605.11048)。
+
+
+## 实验目的
+
+- 测试 forceflow 含力模型在 xArm 6 上的抓取性能，验证其在夹取鸡蛋和草莓任务上的有效性。
+- 对比 forceflow 与 $\pi_0$ 基线模型在同一机械臂和任务上的表现，分析含力模型的优势。
+- 提供完整的实验复现代码和数据集，便于其他研究者在相同或类似环境下进行验证和扩展。
+
+## 仓库代码说明
+
+本仓库中根目录下包含三个主要代码库：
+
+1. **iffyuan-XArm-Toolkit**：用于控制 xArm 机械臂，是本体代码。来源于 [inu-uni/iffyuan-XArm-Toolkit](https://github.com/inu-uni/iffyuan-XArm-Toolkit)。
+2. **lerobot**：用于在 GPU 推理服务器上训练和部署基线模型$\pi_0$。来源于 [huggingface/lerobot](https://github.com/huggingface/lerobot)。
+3. **cleandiffuser**：用于在 GPU 推理服务器上训练和部署 forceflow 模型。来源于 [JokerESC/CleanDiffuser](https://github.com/JokerESC/CleanDiffuser)。
+
+仓库本体与模型环境分离基于以下考量：
+
+三个仓库所需的依赖环境严重冲突，无法安装在同一台机器的同一环境中。xArm Toolkit 需要在机械臂端运行，依赖于 ROS、xArm SDK 和 CoinFT 驱动；LeRobot 和 CleanDiffuser 需要在 GPU 推理服务器上运行，依赖于 PyTorch 等深度学习库。为了保证实验复现的可行性和稳定性，三个仓库分别独立安装和运行。
+
+此外，部署模型需要消耗大量 GPU 资源，控制 XArm 机械臂的电脑不一定安装有足够用的显卡，故通常需要在另一台 GPU 服务器上运行模型推理服务。xArm Toolkit 通过 WebSocket 与 GPU 服务器通信，发送相机图像、机器人状态和 CoinFT 数据，并接收模型返回的动作指令。
 
 ## 代码目录与部署位置
+
+注意仓库中三个代码库只是放在一起，并非同一环境，使用的时候分开使用，不需要保持目录结构。
 
 | 代码库 | 仓库目录 | 运行机器 | 用途 |
 | --- | --- | --- | --- |
 | xArm Toolkit | `iffyuan-XArm-Toolkit/` | 连接机械臂的机器 | 控制 xArm、读取 RealSense 相机和 CoinFT、遥操作、采集数据，并运行真机部署客户端。[安装与使用](iffyuan-XArm-Toolkit/README.md) |
-| LeRobot 0.6.1 | `lerobot/lerobot/` | GPU 推理服务器 | 外层 `lerobot/` 下独立安装和运行。[安装与使用](lerobot/README.md) |
+| LeRobot | `lerobot/lerobot/` | GPU 推理服务器 | 外层 `lerobot/` 下独立安装和运行。[安装与使用](lerobot/README.md) |
 | CleanDiffuser | `cleandiffuser/cleandiffuser/` | GPU 推理服务器 | 外层 `cleandiffuser/` 下独立安装和运行。[安装与使用](cleandiffuser/README.md) |
 
 部署时，机械臂端的客户端把相机图像、机器人状态和按需启用的 CoinFT 数据发送给推理服务器，再执行服务返回的动作。LeRobot 和 CleanDiffuser 即使部署在同一台服务器上，也分别使用各自的环境。xArm Toolkit 自带的 LeRobot 0.5.2 用于 Toolkit 内部的 LeRobot 工作流。
 
 ## 实验新增内容
 
-- **LeRobot** 在 `lerobot/server/` 增加了面向 xArm 的推理服务。`lerobot_server.py` 加载 LeRobot checkpoint 和预处理、后处理组件，将机械臂端发来的观测映射为 LeRobot 策略输入。`server.py` 和 `msgpack_numpy.py` 负责 WebSocket 通信和 NumPy 数据序列化。[服务说明](lerobot/server/README.md)
-- **CleanDiffuser** 在 `cleandiffuser/forceflow/` 增加了 ForceFlow 实验代码。数据处理代码放在 `data/`，训练配置和归一化参数放在 `configs/`。`dataset.py` 和 `normalizer.py` 处理 xArm 采集的 Zarr 数据与归一化，`model.py` 和 `train.py` 提供模型构建与训练入口。[cleandiffuser/server/](cleandiffuser/server/) 提供 GPU 推理服务。鸡蛋 v5 和草莓 v1 各有对应的训练 YAML 和归一化 JSON。[ForceFlow 源码](cleandiffuser/forceflow/)
+- **LeRobot** 仓库中 `lerobot/lerobot/` 是 LeRobot 仓库源代码。`lerobot/server/` 是新增的面向 xArm 的推理服务。[服务说明](lerobot/server/README.md)
+- **CleanDiffuser** 仓库中 `cleandiffuser/cleandiffuser/` 是 CleanDiffuser 仓库源代码。`cleandiffuser/forceflow/` 是新增的 ForceFlow 实验代码。`cleandiffuser/server/` 是新增的面向 xArm 的推理服务。
 
 ## 源码来源与许可证
 
@@ -29,13 +54,13 @@
 
 ## 实验复现
 
-下面分别给出鸡蛋 v5 和草莓 v1 的命令。ForceFlow 使用原始 Zarr 和双路 CoinFT，LeRobot π0 基线使用转换后的无力数据。把命令中的 `XARM_IP`、`GPU_SERVER_IP`、`/dev/ttyACM0` 和 `/data/xarm/` 换成实际地址、串口和服务器目录。
+下面分别给出夹取鸡蛋和夹取草莓的命令。ForceFlow 使用原始 Zarr 和双路 CoinFT，LeRobot $\pi_0$ 基线使用转换后的无力数据。把命令中的 `XARM_IP`、`GPU_SERVER_IP`、`/dev/ttyACM0` 和 `/data/xarm/` 换成实际地址、串口和服务器目录。
 
 ### 1. 采集与转换｜机械臂机器
 
 在 `iffyuan-XArm-Toolkit/` 下激活 xArm 环境，按任务执行对应命令。采集命令保留了实验中的 `--episodes 150`，已记录的 LeRobot 数据集各使用了 100 个 episode。
 
-#### 鸡蛋 v5
+#### 鸡蛋
 
 ```bash
 python scripts/data/collect_data.py --ip XARM_IP \
@@ -52,7 +77,7 @@ python scripts/data/verify_lerobot.py \
   --repo-id xarm6_pick_place_egg_no_force.v5
 ```
 
-#### 草莓 v1
+#### 草莓
 
 ```bash
 python scripts/data/collect_data.py --ip XARM_IP \
@@ -89,7 +114,7 @@ python -m pip install omegaconf wandb websockets==15.0.1 msgpack==1.1.2
 
 手动复制 [egg_config.yaml](cleandiffuser/forceflow/configs/egg_config.yaml) 为 `forceflow/configs/egg_config.local.yaml`，复制 [strawberry_config.yaml](cleandiffuser/forceflow/configs/strawberry_config.yaml) 为 `forceflow/configs/strawberry_config.local.yaml`。只修改下面列出的字段，保留模板里的其他训练参数。单卡运行时，把 `devices` 改成实际使用的 GPU，例如 `[0]`。
 
-#### 鸡蛋 v5
+#### 鸡蛋
 
 `forceflow/configs/egg_config.local.yaml` 中需要改的字段
 
@@ -110,7 +135,7 @@ python -m forceflow.data.normalizer \
 python -m forceflow.train --config forceflow/configs/egg_config.local.yaml
 ```
 
-#### 草莓 v1
+#### 草莓
 
 `forceflow/configs/strawberry_config.local.yaml` 中需要改的字段
 
@@ -131,7 +156,7 @@ python -m forceflow.data.normalizer \
 python -m forceflow.train --config forceflow/configs/strawberry_config.local.yaml
 ```
 
-### 3. 训练 LeRobot π0 基线｜GPU 服务器
+### 3. 训练 LeRobot $\pi_0$ 基线｜GPU 服务器
 
 进入外层 `lerobot/` 并激活 LeRobot 环境。从子目录 `./lerobot` 安装上游库，训练和推理命令仍在外层目录执行。训练命令沿用实验里的六卡参数。GPU 不同时，调整 `--gpu_ids`、`--num_processes` 和适合显存的 `--batch_size`。
 
@@ -140,7 +165,7 @@ python -m pip install -e './lerobot[training,pi]'
 python -m pip install websockets==15.0.1 msgpack==1.1.2
 ```
 
-#### 鸡蛋 v5
+#### 鸡蛋
 
 ```bash
 accelerate launch --multi_gpu --gpu_ids 0,1,2,3,4,5 \
@@ -160,7 +185,7 @@ accelerate launch --multi_gpu --gpu_ids 0,1,2,3,4,5 \
   --wandb.disable_artifact=true --wandb.mode=offline
 ```
 
-#### 草莓 v1
+#### 草莓
 
 ```bash
 accelerate launch --multi_gpu --gpu_ids 0,1,2,3,4,5 \
@@ -182,9 +207,9 @@ accelerate launch --multi_gpu --gpu_ids 0,1,2,3,4,5 \
 
 ### 4. 启动推理｜GPU 服务器
 
-按任务和模型选择一条命令。ForceFlow 在 `cleandiffuser/` 的环境中运行，LeRobot 在 `lerobot/` 的环境中运行。将 `--checkpoint` 改成实际要评估的文件或目录。LeRobot checkpoint 要保留完整的 `pretrained_model/` 及其处理器文件。[LeRobot 服务说明](lerobot/server/README.md)
+按任务和模型选择一条命令。ForceFlow 在 `cleandiffuser/` 的环境中运行，LeRobot 在 `lerobot/` 的环境中运行。将 `--checkpoint` 改成实际要评估的文件或目录。LeRobot checkpoint 要保留完整的 `pretrained_model/` 及其处理器文件。
 
-#### 鸡蛋 v5
+#### 鸡蛋
 
 ```bash
 # ForceFlow
@@ -199,7 +224,7 @@ python -u -m server.lerobot_server \
   --device cuda --host 0.0.0.0 --port 10094
 ```
 
-#### 草莓 v1
+#### 草莓
 
 ```bash
 # ForceFlow
@@ -216,9 +241,9 @@ python -u -m server.lerobot_server \
 
 ### 5. 部署到 xArm｜机械臂机器
 
-在 `iffyuan-XArm-Toolkit/` 的环境中按任务和后端选一条。ForceFlow 用 `10093` 并启用 CoinFT，LeRobot π0 用 `10094`。首次联调用下面的 `--max-steps 5`，确认动作符合预期后再调整。
+在 `iffyuan-XArm-Toolkit/` 的环境中按任务和后端选一条。ForceFlow 用 `10093` 并启用 CoinFT，LeRobot π0 用 `10094`。
 
-#### 鸡蛋 v5
+#### 鸡蛋
 
 ```bash
 # ForceFlow
@@ -226,17 +251,17 @@ python scripts/deploy_vla.py \
   --ip XARM_IP --server-host GPU_SERVER_IP --server-port 10093 \
   --instruction "pick up the egg and place it on the plate" \
   --action-mode delta_eef --gripper-mode continuous --gripper-range 250 840 \
-  --coinft --coinft.port /dev/ttyACM0 --max-steps 5
+  --coinft --coinft.port /dev/ttyACM0 --max-steps 1200
 
 # LeRobot π0
 python scripts/deploy_vla.py \
   --ip XARM_IP --server-host GPU_SERVER_IP --server-port 10094 \
   --instruction "pick up the egg and place it on the plate" \
   --action-mode delta_eef --gripper-mode continuous --gripper-range 250 840 \
-  --max-steps 5
+  --max-steps 1200
 ```
 
-#### 草莓 v1
+#### 草莓
 
 ```bash
 # ForceFlow
@@ -244,12 +269,12 @@ python scripts/deploy_vla.py \
   --ip XARM_IP --server-host GPU_SERVER_IP --server-port 10093 \
   --instruction "Pick up the strawberry and put it on the plate" \
   --action-mode delta_eef --gripper-mode continuous --gripper-range 250 840 \
-  --coinft --coinft.port /dev/ttyACM0 --max-steps 5
+  --coinft --coinft.port /dev/ttyACM0 --max-steps 1200
 
 # LeRobot π0
 python scripts/deploy_vla.py \
   --ip XARM_IP --server-host GPU_SERVER_IP --server-port 10094 \
   --instruction "Pick up the strawberry and put it on the plate" \
   --action-mode delta_eef --gripper-mode continuous --gripper-range 250 840 \
-  --max-steps 5
+  --max-steps 1200
 ```
