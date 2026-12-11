@@ -55,17 +55,60 @@ forceflow 论文见 [ForceFlow: Learning to Feel and Act via Contact-Driven Flow
 
 各组件沿用随附的许可证与版权声明，包括 [LeRobot](lerobot/lerobot/LICENSE)、[CleanDiffuser](cleandiffuser/cleandiffuser/LICENCE.txt) 和 [CoinFT](iffyuan-XArm-Toolkit/xarm_toolkit/sensors/coinft/LICENSE)。xArm Toolkit 的 [包元数据](iffyuan-XArm-Toolkit/pyproject.toml) 声明 MIT。
 
+## Conda 环境配置
+
+**将三个代码库分别放到运行它们的机器上，每个库使用与目录同名的 Conda 环境。** 把完整的 `iffyuan-XArm-Toolkit/` 放到连接机械臂、相机和 CoinFT 的电脑上。把完整的外层 `lerobot/` 和 `cleandiffuser/` 放到 GPU 服务器上。三个目录可以独立存放，保留各自的内部结构即可。
+
+以下命令从各代码库的父目录开始执行。后续采集、训练和部署时，进入对应的外层目录并激活环境即可。
+
+### xArm Toolkit｜机械臂电脑
+
+先安装 xArm Toolkit 和通信依赖，再安装该目录内置的 LeRobot。[仓库安装说明](iffyuan-XArm-Toolkit/README.md)
+
+```bash
+cd iffyuan-XArm-Toolkit
+conda create -n iffyuan-XArm-Toolkit python=3.12 -y
+conda activate iffyuan-XArm-Toolkit
+pip install -e .
+cd lerobot && pip install -e . && cd ..
+```
+
+### LeRobot｜GPU 服务器
+
+在包含 `server/` 的外层 `lerobot/` 目录安装内层源码和推理服务依赖。[仓库安装说明](lerobot/README.md)
+
+```bash
+cd lerobot
+conda create -n lerobot python=3.12 -y
+conda activate lerobot
+python -m pip install -e './lerobot[training,pi]'
+python -m pip install websockets==15.0.1 msgpack==1.1.2
+```
+
+### CleanDiffuser｜GPU 服务器
+
+在包含 `forceflow/` 和 `server/` 的外层 `cleandiffuser/` 目录安装内层源码和实验依赖。[仓库安装说明](cleandiffuser/README.md)
+
+```bash
+cd cleandiffuser
+conda create -n cleandiffuser python=3.10 -y
+conda activate cleandiffuser
+python -m pip install -e ./cleandiffuser
+python -m pip install omegaconf wandb websockets==15.0.1 msgpack==1.1.2
+```
+
 ## 实验复现
 
 下面分别给出夹取鸡蛋和夹取草莓的命令。ForceFlow 使用原始 Zarr 和双路 CoinFT，LeRobot $\pi_0$ 基线使用转换后的无力数据。把命令中的 `XARM_IP`、`GPU_SERVER_IP`、`/dev/ttyACM0` 和 `/data/xarm/` 换成实际地址、串口和服务器目录。
 
 ### 1. 采集与转换｜机械臂机器
 
-在 `iffyuan-XArm-Toolkit/` 下激活 xArm 环境，按任务执行对应命令。采集命令保留了实验中的 `--episodes 150`，已记录的 LeRobot 数据集各使用了 100 个 episode。
+在 `iffyuan-XArm-Toolkit/` 下按任务执行对应命令。只训练 ForceFlow 时，完成采集后即可传输 Zarr。采集命令保留了实验中的 `--episodes 150`，已记录的 LeRobot 数据集各使用了 100 个 episode。
 
 #### 鸡蛋
 
 ```bash
+conda activate iffyuan-XArm-Toolkit
 python scripts/data/collect_data.py --ip XARM_IP \
   --dataset datasets/pick_place_egg.v5.zarr --episodes 150 --cam-mode rgb --save-video \
   --gripper-mode continuous --gripper-range 250 840 \
@@ -83,6 +126,7 @@ python scripts/data/verify_lerobot.py \
 #### 草莓
 
 ```bash
+conda activate iffyuan-XArm-Toolkit
 python scripts/data/collect_data.py --ip XARM_IP \
   --dataset datasets/pick_place_strawberry.v1.zarr --episodes 150 --cam-mode rgb --save-video \
   --gripper-mode continuous --gripper-range 250 840 \
@@ -108,12 +152,7 @@ python scripts/data/verify_lerobot.py \
 
 ### 2. 训练 ForceFlow｜GPU 服务器
 
-进入外层 `cleandiffuser/` 并激活 CleanDiffuser 环境。从子目录 `./cleandiffuser` 安装上游库，训练和推理命令仍在外层目录执行。
-
-```bash
-python -m pip install -e ./cleandiffuser
-python -m pip install omegaconf wandb websockets==15.0.1 msgpack==1.1.2
-```
+进入外层 `cleandiffuser/`，执行 `conda activate cleandiffuser`。
 
 手动复制 [egg_config.yaml](cleandiffuser/forceflow/configs/egg_config.yaml) 为 `forceflow/configs/egg_config.local.yaml`，复制 [strawberry_config.yaml](cleandiffuser/forceflow/configs/strawberry_config.yaml) 为 `forceflow/configs/strawberry_config.local.yaml`。只修改下面列出的字段，保留模板里的其他训练参数。单卡运行时，把 `devices` 改成实际使用的 GPU，例如 `[0]`。
 
@@ -161,12 +200,7 @@ python -m forceflow.train --config forceflow/configs/strawberry_config.local.yam
 
 ### 3. 训练 LeRobot $\pi_0$ 基线｜GPU 服务器
 
-进入外层 `lerobot/` 并激活 LeRobot 环境。从子目录 `./lerobot` 安装上游库，训练和推理命令仍在外层目录执行。训练命令沿用实验里的六卡参数。GPU 不同时，调整 `--gpu_ids`、`--num_processes` 和适合显存的 `--batch_size`。
-
-```bash
-python -m pip install -e './lerobot[training,pi]'
-python -m pip install websockets==15.0.1 msgpack==1.1.2
-```
+进入外层 `lerobot/`，执行 `conda activate lerobot`。训练命令沿用实验里的六卡参数。GPU 不同时，调整 `--gpu_ids`、`--num_processes` 和适合显存的 `--batch_size`。
 
 #### 鸡蛋
 
@@ -210,7 +244,7 @@ accelerate launch --multi_gpu --gpu_ids 0,1,2,3,4,5 \
 
 ### 4. 启动推理｜GPU 服务器
 
-按任务和模型选择一条命令。ForceFlow 在 `cleandiffuser/` 的环境中运行，LeRobot 在 `lerobot/` 的环境中运行。将 `--checkpoint` 改成实际要评估的文件或目录。LeRobot checkpoint 要保留完整的 `pretrained_model/` 及其处理器文件。
+按任务和模型选择一条命令。ForceFlow 在外层 `cleandiffuser/` 中执行 `conda activate cleandiffuser`，LeRobot 在外层 `lerobot/` 中执行 `conda activate lerobot`。将 `--checkpoint` 改成实际要评估的文件或目录。LeRobot checkpoint 要保留完整的 `pretrained_model/` 及其处理器文件。
 
 #### 鸡蛋
 
@@ -244,7 +278,7 @@ python -u -m server.lerobot_server \
 
 ### 5. 部署到 xArm｜机械臂机器
 
-在 `iffyuan-XArm-Toolkit/` 的环境中按任务和后端选一条。ForceFlow 用 `10093` 并启用 CoinFT，LeRobot π0 用 `10094`。
+在 `iffyuan-XArm-Toolkit/` 中执行 `conda activate iffyuan-XArm-Toolkit`，按任务和后端选一条。ForceFlow 用 `10093` 并启用 CoinFT，LeRobot π0 用 `10094`。
 
 #### 鸡蛋
 
